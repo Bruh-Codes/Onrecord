@@ -1,4 +1,4 @@
-"""Owner review of rows Claude read from a document."""
+"""Owner review of rows the AI reader extracted from a document."""
 
 import uuid
 

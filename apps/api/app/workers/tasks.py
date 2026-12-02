@@ -70,7 +70,7 @@ def s1_ingest(document_id: str) -> dict:
                 try:
                     processed = DocumentProcessor().process(source)
                 except Exception:
-                    # Claude reads PDFs and images itself, so a capture
+                    # OpenAI reads PDFs and images itself, so a capture
                     # failure only blocks the document when no reader exists.
                     if reader is None:
                         raise

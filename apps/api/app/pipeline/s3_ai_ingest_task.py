@@ -1,4 +1,4 @@
-"""Worker entry point for reading a document with Claude."""
+"""Worker entry point for reading a document with OpenAI."""
 
 import logging
 
@@ -20,7 +20,7 @@ def try_ai_ingest(
     payload: bytes,
     processed: ProcessedDocument | None,
 ) -> bool:
-    """Read the document with Claude. Returns False to fall back to the parser path."""
+    """Read the document with OpenAI. Returns False to fall back to the parser path."""
     flags = {**(doc.quality_flags or {})}
     if processed is not None:
         doc.page_count = processed.page_count

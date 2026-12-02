@@ -1,4 +1,4 @@
-"""Web search for Ona (Groq / GPT-OSS has no hosted browsing).
+"""Server-side web search context for Ona.
 
 Search runs server-side before the model call. Results are passed as structured
 snippets the model must treat as the only allowed external facts.
