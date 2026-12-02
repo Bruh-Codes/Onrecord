@@ -27,7 +27,7 @@ async def transcribe_voice(
     try:
         async with httpx.AsyncClient(timeout=90) as client:
             response = await client.post(
-                "https://api.groq.com/openai/v1/audio/transcriptions",
+                "https://api.openai.com/v1/audio/transcriptions",
                 headers={"Authorization": f"Bearer {settings.llm_api_key}"},
                 files={
                     "file": (
@@ -37,8 +37,7 @@ async def transcribe_voice(
                     )
                 },
                 data={
-                    "model": "whisper-large-v3-turbo",
-                    "language": "en",
+                    "model": settings.voice_transcription_model,
                     "response_format": "json",
                     "temperature": "0",
                 },

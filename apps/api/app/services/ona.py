@@ -494,20 +494,6 @@ async def answer_question(
     snapshot: dict[str, Any],
     history: Sequence[HistoryTurn] = (),
 ) -> OnaAnswer:
-    if settings.ai_provider == "groq":
-        from app.services.ona_groq import answer_with_groq
-
-        return await answer_with_groq(
-            settings=settings, session=session, business_id=business_id,
-            message=message, snapshot=snapshot, history=history,
-        )
-    if settings.ai_provider == "anthropic":
-        from app.services.ona_claude import answer_with_claude
-
-        return await answer_with_claude(
-            settings=settings, session=session, business_id=business_id,
-            message=message, snapshot=snapshot, history=history,
-        )
     if not settings.llm_api_key or not settings.agent_model:
         logger.warning("Ona not available: llm_api_key=%s, agent_model=%s", bool(settings.llm_api_key), bool(settings.agent_model))
         return OnaAnswer(
@@ -533,9 +519,6 @@ async def answer_question(
                     "max_output_tokens": 900,
                 }
                 if allow_tools:
-                    # Groq's Responses API rejects JSON mode and function
-                    # calling in the same request. Tool turns still receive
-                    # the JSON-only instruction and are validated below.
                     request_body.update({
                         "tools": ONA_TOOLS,
                         "tool_choice": "auto",
@@ -562,10 +545,8 @@ async def answer_question(
                 calls = _function_calls(response_body)
                 if not calls:
                     if allow_tools:
-                        # Groq cannot combine function calling with structured
-                        # output. If it answers directly instead of calling a
-                        # tool, make one final schema-constrained pass so the
-                        # response is still safe to parse.
+                        # If it answers directly instead of calling a tool,
+                        # make one schema-constrained pass before parsing.
                         input_items.extend(response_body.get("output") or [])
                         allow_tools = False
                         continue
@@ -580,9 +561,7 @@ async def answer_question(
                         used_tools=tuple(dict.fromkeys(used_tools)),
                     )
                 input_items.extend(response_body.get("output") or [])
-                # Tool calls and structured output must be separate requests
-                # for Groq's Responses API. The next iteration formats the
-                # tool result as the validated final answer.
+                # Format the final tool result as a schema-constrained answer.
                 allow_tools = False
                 for call in calls:
                     used_tools.append(call["name"])
