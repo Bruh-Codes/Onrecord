@@ -27,7 +27,7 @@ async def transcribe_voice(
     try:
         async with httpx.AsyncClient(timeout=90) as client:
             response = await client.post(
-                "https://api.groq.com/openai/v1/audio/transcriptions",
+                "https://api.openai.com/v1/audio/transcriptions",
                 headers={"Authorization": f"Bearer {settings.llm_api_key}"},
                 files={
                     "file": (
@@ -37,17 +37,16 @@ async def transcribe_voice(
                     )
                 },
                 data={
-                    "model": "whisper-large-v3-turbo",
-                    "language": "en",
+                    "model": settings.voice_transcription_model,
                     "response_format": "json",
                     "temperature": "0",
                 },
             )
     except httpx.HTTPError as error:
-        raise AppError("VOICE_PROVIDER_UNAVAILABLE", "Groq voice transcription is unavailable.", 503) from error
+        raise AppError("VOICE_PROVIDER_UNAVAILABLE", "OpenAI voice transcription is unavailable.", 503) from error
 
     if not response.is_success:
         detail = response.json().get("error", {}).get("message") if response.headers.get("content-type", "").startswith("application/json") else None
-        raise AppError("VOICE_PROVIDER_ERROR", detail or "Groq could not transcribe the recording.", 502)
+        raise AppError("VOICE_PROVIDER_ERROR", detail or "OpenAI could not transcribe the recording.", 502)
 
     return {"text": response.json().get("text", "").strip()}

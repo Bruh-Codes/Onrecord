@@ -1,13 +1,11 @@
 """LLM reading of arbitrary financial documents.
 
-One reader replaces the per-format statement parsers. With Claude, PDF pages
-and images go to the model as-is (so layout, stamps and screenshots keep their
-meaning); with Groq (document_reader_groq.py) PDFs go as their text layer and
-scanned pages and images go to a vision model. In both cases
-spreadsheets, CSV, XML, Word files and pasted text go as normalized rows that
-each carry a source id. The model transcribes what it sees; it never does the
-arithmetic. Amounts come back exactly as printed and are converted to pesewas
-in code (app/pipeline/s3_ai_ingest.py), which also checks balances.
+One OpenAI reader replaces the per-format statement parsers. PDFs and images go
+directly to the model; spreadsheets, CSV, XML, Word files and pasted text go as
+normalized rows that each carry a source id. The model transcribes what it sees;
+it never does the arithmetic. Amounts come back exactly as printed and are
+converted to pesewas in code (app/pipeline/s3_ai_ingest.py), which also checks
+balances.
 """
 
 import base64
@@ -22,7 +20,7 @@ import anthropic
 
 from app.config import get_settings
 from app.models.enums import DocType
-from app.services.claude import FALLBACK_BETA, get_claude_client
+from app.services.claude import FALLBACK_BETA
 from app.services.document_processing import ProcessedDocument
 from app.services.transaction_mapping import CATEGORIES
 
@@ -104,6 +102,8 @@ class DocumentReader:
 
 
 class ClaudeDocumentReader(DocumentReader):
+    """Legacy reader retained for compatibility; runtime routing uses OpenAI."""
+
     def __init__(self, client: anthropic.Anthropic, model: str, effort: str):
         self.client = client
         self.model = model
@@ -124,7 +124,7 @@ class ClaudeDocumentReader(DocumentReader):
             ) as stream:
                 message = stream.get_final_message()
         except anthropic.APIError as error:
-            logger.warning("Claude document read failed: %s", type(error).__name__)
+            logger.warning("Legacy document read failed: %s", type(error).__name__)
             raise DocumentReaderError("The document reader is unavailable.") from error
         if message.stop_reason == "refusal":
             raise DocumentReaderError("The document reader declined this document.")
@@ -134,8 +134,6 @@ class ClaudeDocumentReader(DocumentReader):
         try:
             data = json.loads(text)
         except json.JSONDecodeError as error:
-            # max_tokens can cut the JSON mid-row; the caller sees no rows
-            # rather than a partial ledger.
             raise DocumentReaderError("The document reader's answer was incomplete.") from error
         return parse_reading(
             data,
@@ -148,14 +146,11 @@ class ClaudeDocumentReader(DocumentReader):
 
 def get_document_reader() -> DocumentReader | None:
     settings = get_settings()
-    if settings.ai_provider == "groq":
-        from app.services.document_reader_groq import GroqDocumentReader
+    if settings.openai_api_key:
+        from app.services.document_reader_openai import OpenAIDocumentReader
 
-        return GroqDocumentReader.from_settings(settings)
-    client = get_claude_client()
-    if client is None:
-        return None
-    return ClaudeDocumentReader(client, settings.claude_extraction_model, settings.claude_extraction_effort)
+        return OpenAIDocumentReader.from_settings(settings)
+    return None
 
 
 def build_chunks(payload: bytes, filename: str, processed: ProcessedDocument | None) -> list[_Chunk]:

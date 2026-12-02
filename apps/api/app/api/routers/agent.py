@@ -199,7 +199,7 @@ async def ask_ona(
         session.add(CostEvent(
             business_id=business_id,
             kind="llm",
-            provider="anthropic" if (answer.model or "").startswith("claude") else settings.llm_provider,
+            provider="openai",
             model=answer.model or settings.agent_model,
             units=answer.input_tokens + answer.output_tokens,
             cost_pesewas=0,

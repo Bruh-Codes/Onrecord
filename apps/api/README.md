@@ -40,13 +40,13 @@ In Railway, API and worker must use the same S3-compatible `STORAGE_*` settings;
 local-disk storage is not shared between services. Keep the worker at
 `--concurrency=1` because Docling loads CPU/memory-intensive local models.
 
-### AI semantic structuring (OpenAI or Groq)
+### AI provider (OpenAI GPT-6 Luna by default)
 
-Set the selected provider key on the Railway service that runs the Celery worker.
-Keep it server-side; it must not be added to `apps/web`, committed to git, or
-sent to the browser. Use `LLM_PROVIDER=openai` with `OPENAI_API_KEY`, or
-`LLM_PROVIDER=groq` with `GROQ_API_KEY`. Groq uses its OpenAI-compatible
-Responses API. Configure `FINANCIAL_MAPPING_MODEL` for the selected provider.
+Set `OPENAI_API_KEY` on both the API and Celery worker Railway services.
+Keep it server-side; do not add it to `apps/web`, commit it, or send it to the
+browser. `FINANCIAL_MAPPING_MODEL=gpt-6-luna` configures document reading,
+Ona, and semantic passes through OpenAI's Responses API. Set `ONA_MODEL` only
+when Ona should use a different OpenAI model.
 The worker sends row labels and stable source IDs only:
 Docling/parser output remains authoritative for amounts, periods, and
 provenance. If the key is absent or the model call fails, extraction continues
@@ -67,8 +67,7 @@ Ona is the read-only chat assistant in the web app (`AgentDock`). It answers
 questions about the signed-in owner's business using a server-built snapshot
 (readiness, gaps, documents, transactions, indicators, and related aggregates)
 and, for general SME/finance topics, **server-side web search** before the LLM
-call. Groq models (including `openai/gpt-oss-120b`) do not browse the web
-themselves; configure a search API key for production-quality answers.
+call. Configure a search API key for production-quality answers.
 
 Implementation: `app/services/ona.py`, `app/services/ona_web.py`, routes in
 `app/api/routers/agent.py`.
@@ -81,21 +80,19 @@ POST /v1/businesses/{business_id}/agent/actions/{proposal_id}/confirm
      → runs owner-confirmed recompute or document retry
 ```
 
-**Environment (API service only — never expose in `apps/web`):**
+**Environment (API and worker services — never expose in `apps/web`):**
 
 | Variable | Required | Purpose |
 | -------- | -------- | ------- |
-| `LLM_PROVIDER` | yes | `openai` or `groq` |
-| `OPENAI_API_KEY` | if openai | Pipeline + Ona when provider is OpenAI |
-| `GROQ_API_KEY` | if groq | Pipeline + Ona when provider is Groq |
+| `OPENAI_API_KEY` | yes | Document reader, pipeline, and Ona |
 | `FINANCIAL_MAPPING_MODEL` | yes | Default model for pipeline semantic passes |
-| `ONA_MODEL` | no | Ona model; defaults to `FINANCIAL_MAPPING_MODEL`. Groq: `openai/gpt-oss-120b` |
+| `ONA_MODEL` | no | Ona model; defaults to `FINANCIAL_MAPPING_MODEL` |
+| `VOICE_TRANSCRIPTION_MODEL` | no | OpenAI transcription model; defaults to `gpt-transcribe` |
 | `ONA_MAX_QUESTIONS_PER_HOUR` | no | Per-user rate limit (default `20`) |
 | `ONA_WEB_SEARCH_ENABLED` | no | Enable pre-LLM web fetch (default `true`) |
 | `ONA_MAX_WEB_RESULTS` | no | Max snippets per turn (default `5`) |
 | `TAVILY_API_KEY` | recommended | Primary web search provider for Ona |
 | `BRAVE_SEARCH_API_KEY` | optional | Alternative to Tavily |
-| `LLM_BASE_URL` | no | Override Responses API base URL |
 
 If web search is enabled but no Tavily/Brave key is set, Ona falls back to
 DuckDuckGo (limited). When search returns nothing, Ona is instructed not to
@@ -162,13 +159,11 @@ STORAGE_ENDPOINT_URL=http://localhost:9000
 STORAGE_ACCESS_KEY=minioadmin
 STORAGE_SECRET_KEY=minioadmin
 STORAGE_BUCKET=sme-documents
-LLM_PROVIDER=openai                   # openai (default) or groq
-OPENAI_API_KEY=                       # used when LLM_PROVIDER=openai
-GROQ_API_KEY=                         # used when LLM_PROVIDER=groq
-FINANCIAL_MAPPING_MODEL=gpt-5.6-luna  # select a model compatible with the provider
-ONA_MODEL=openai/gpt-oss-120b         # optional; Ona assistant (Groq example)
+OPENAI_API_KEY=                       # required for AI features
+FINANCIAL_MAPPING_MODEL=gpt-6-luna    # select a model compatible with the provider
+ONA_MODEL=                            # optional; defaults to FINANCIAL_MAPPING_MODEL
 ONA_WEB_SEARCH_ENABLED=true
-TAVILY_API_KEY=                       # recommended for Ona web answers on Groq
+TAVILY_API_KEY=                       # recommended for Ona web answers
 ```
 
 See `apps/api/env.example` for all Ona and search variables.

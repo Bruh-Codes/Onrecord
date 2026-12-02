@@ -1,4 +1,4 @@
-"""Stage Claude's reading of a document and turn confirmed rows into transactions.
+"""Stage an OpenAI document reading and turn confirmed rows into transactions.
 
 Rows are first stored as append-only ``extraction`` rows (INV-4). They become
 ``transaction`` rows only once they are confirmed: automatically when the

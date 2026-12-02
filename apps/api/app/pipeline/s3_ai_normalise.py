@@ -1,4 +1,4 @@
-"""Deterministic checks on Claude's document reading.
+"""Deterministic checks on the OpenAI document reading.
 
 The reader transcribes; this module owns every number. Amounts are parsed
 from the printed text into integer pesewas (INV-1), identifiers are masked
